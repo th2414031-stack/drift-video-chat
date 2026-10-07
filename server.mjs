@@ -34,7 +34,16 @@ try{const text=await translateText(item.text,target,item.source);if(!s.connected
 s.on('stop',()=>{s.data.ready=false;unpair(s);});
 s.on('signal',payload=>{if(!session(s.request))return;if(!payload||payload.matchId!==s.data.match||!s.data.peer)return;const peer=users.get(s.data.peer);if(peer)peer.emit('signal',{matchId:s.data.match,description:payload.description,candidate:payload.candidate});});
 s.on('report',({matchId}={})=>{if(matchId!==s.data.match)return;const peer=users.get(s.data.peer);if(!peer)return;const until=moderation.report(peer.data.ip,s.data.ip);s.emit('reported');if(until)ban(peer.data.ip,until);});
-s.on('flag',({matchId,target}={})=>{if(matchId!==s.data.match)return;const peer=users.get(s.data.peer);if(!peer)return;const victim=target==='self'?s:peer;const key=`${s.data.match}:${victim.id}`;if(victim.data.flagKey===key)return;victim.data.flagKey=key;const until=moderation.flag(victim.data.ip);victim.emit('safety-strike');if(until)ban(victim.data.ip,until);});
+s.on('flag',({matchId,target,incidentId}={})=>{
+if(!session(s.request)||!s.data.ready||!['self','peer'].includes(target))return;
+const peer=users.get(s.data.peer);if(target==='peer'&&(!peer||!matchId||matchId!==s.data.match))return;
+if(target==='self'&&matchId&&matchId!==s.data.match)return;
+if(typeof incidentId!=='string'||!/^[a-f0-9-]{36}$/i.test(incidentId))return;
+const victim=target==='self'?s:peer;const now=Date.now();const incidents=victim.data.safetyIncidents||new Map();for(const [key,t]of incidents)if(now-t>86400000)incidents.delete(key);victim.data.safetyIncidents=incidents;
+if(incidents.has(incidentId)||now-(victim.data.lastSafetyIncident||0)<6000)return;
+incidents.set(incidentId,now);victim.data.lastSafetyIncident=now;
+const until=moderation.flag(victim.data.ip);victim.emit('safety-strike');if(until)ban(victim.data.ip,until);
+});
 s.on('disconnect',()=>{unpair(s);users.delete(s.id);count();});
 });
 setInterval(()=>moderation.prune(),60000).unref();http.listen(port,'0.0.0.0',()=>console.log(`Drift listening on ${port}`));
