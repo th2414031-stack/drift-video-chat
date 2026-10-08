@@ -17,6 +17,7 @@ const app=next({dev});await app.prepare();const handle=app.getRequestHandler();c
 const io=new Server(http,{maxHttpBufferSize:32768,allowRequest:(req,cb)=>{const origin=req.headers.origin;cb(null,!origin||origin===(process.env.APP_ORIGIN||(process.env.RAILWAY_PUBLIC_DOMAIN?`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`:`http://localhost:${port}`)));}});
 const countriesByIP=new CountryLookup();
 const moderation=new Moderation(),queue=new Set(),users=new Map();for(const entry of store.bans())moderation.bans.set(entry.ip,entry.expires);
+commerce.onChange=(id,account)=>{for(const s of users.values())if(s.data.user?.id===id)s.emit('shop-account',account);};
 function ipOf(socket){return clientIP(socket.request);}
 function count(){io.emit('online',users.size);}
 function unpair(s){store.endEncounter(s.data.match);queue.delete(s.id);const peer=users.get(s.data.peer);s.data.peer=null;s.data.match=null;s.data.messages?.clear();if(peer){peer.data.peer=null;peer.data.match=null;peer.data.messages?.clear();peer.emit('peer-left');}}
